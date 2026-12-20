@@ -1,0 +1,19 @@
+# Local environment files and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Installed packages and generated frontend output
+node_modules/
+/frontend/dist/
+/frontend/dist-ssr/
+
+# Local media and email previews
+.profile-media/
+.signup-outbox/
+
+# Local logs and operating-system files
+*.log
+.DS_Store
+Thumbs.db
