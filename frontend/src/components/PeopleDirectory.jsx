@@ -120,7 +120,7 @@ function PersonProfile({ personId, token, onClose, onFollowChange, onMessage }) 
   return (
     <section className="dashboard-card space-y-3 p-4" aria-label="Account profile">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="wrap-anywhere text-lg font-semibold">{profile?.name ?? 'Profile'} {profile?.verified && <span className="verified-check" title="Email verified" aria-label="Email verified">&#10003;</span>}</h2>
+        <h2 className="wrap-anywhere text-lg font-semibold">{profile?.name ?? 'Profile'}</h2>
         <button type="button" onClick={onClose} className="rounded border border-slate-300 px-3 py-1">
           Close
         </button>

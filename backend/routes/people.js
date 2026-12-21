@@ -73,7 +73,7 @@ router.get(['/:id/followers', '/:id/following'], async (req, res) => {
 
 router.get('/:id', async (req, res) => {
   try {
-    const person = await User.findById(req.params.id).select('name bio headline location username website socialLinks emailVerifiedAt coverPhotoUrl preferences +followRequests')
+    const person = await User.findById(req.params.id).select('name bio headline location username website socialLinks coverPhotoUrl preferences +followRequests')
 
     if (!person) {
       return res.status(404).json({ message: 'Profile not found.' })
@@ -98,7 +98,6 @@ router.get('/:id', async (req, res) => {
       username: person.username ?? '',
       website: privateProfile ? '' : person.website ?? '',
       socialLinks: privateProfile ? [] : person.socialLinks ?? [],
-      verified: Boolean(person.emailVerifiedAt),
       hasCover: !privateProfile && Boolean(person.coverPhotoUrl),
       isOwnProfile,
       following: Boolean(follow),

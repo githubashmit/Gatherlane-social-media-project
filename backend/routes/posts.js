@@ -33,7 +33,7 @@ function toFeedPost(post, viewerId, username, metadata = {}) {
 async function serializePosts(posts, viewer) {
   const authorIds = [...new Set(posts.flatMap((post) => post.authorId ? [post.authorId.toString()] : []))]
   const [authors, counts] = await Promise.all([
-    User.find({ _id: { $in: authorIds } }).select('username emailVerifiedAt'),
+    User.find({ _id: { $in: authorIds } }).select('username'),
     Post.aggregate([
       { $match: { _id: { $in: posts.map((post) => post._id) } } },
       { $project: { count: { $size: { $ifNull: ['$comments', []] } } } },
@@ -47,7 +47,6 @@ async function serializePosts(posts, viewer) {
     const author = byAuthor.get(post.authorId?.toString())
     if (!author) return []
     return [toFeedPost(post, viewer.id, author.username, {
-      verified: Boolean(author?.emailVerifiedAt),
       commentCount: byPost.get(post.id) ?? 0,
       saved: savedIds.has(post.id),
     })]
@@ -161,7 +160,7 @@ router.post('/', requireLogin, readPostPhoto, async (req, res) => {
     })
     recipients.forEach((id) => notifyInboxChanged(id, true))
 
-    res.status(201).json(toFeedPost(post, req.userId, user.username, { verified: Boolean(user.emailVerifiedAt), commentCount: 0, saved: false }))
+    res.status(201).json(toFeedPost(post, req.userId, user.username, { commentCount: 0, saved: false }))
   } catch {
     res.status(500).json({ message: 'Could not save the post.' })
   }

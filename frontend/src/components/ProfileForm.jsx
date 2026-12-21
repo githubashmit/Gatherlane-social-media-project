@@ -3,7 +3,7 @@ import FeedPage from './FeedPage.jsx'
 import ProtectedImage from './ProtectedImage.jsx'
 import { AccountAvatar } from './PostImage.jsx'
 import { FollowButton } from './PeopleDirectory.jsx'
-import AccountVerification, { UsernameField } from './AccountVerification.jsx'
+import { UsernameField } from './AccountVerification.jsx'
 
 function ProfileForm({ token, initial, onSaved }) {
   const [profile, setProfile] = useState(() => ({ ...initial, socialText: initial.socialLinks.join('\n') }))
@@ -335,7 +335,6 @@ export default function ProfilePage({ session, onSaved, onSessionExpired, onFoll
   const checklist = [
     ['Add a profile photo', profile.hasPhoto], ['Add a cover photo', profile.hasCover],
     ['Write your bio', profile.bio], ['Add your location', profile.location],
-    ['Verify your email', profile.emailVerified],
   ]
   const completion = Math.round(checklist.filter(([, done]) => done).length / checklist.length * 100)
   const stats = profile.stats
@@ -361,7 +360,7 @@ export default function ProfilePage({ session, onSaved, onSessionExpired, onFoll
             </button>
             <button type="button" className="subtle-button" onClick={share}>Share profile</button>
           </div>
-          <h2>{profile.name} {profile.emailVerified && <span className="verified-check" title="Email verified" aria-label="Email verified">✓</span>}</h2>
+          <h2>{profile.name}</h2>
           {profile.username && <p className="profile-detail">@{profile.username}</p>}
           {profile.headline && <p className="profile-headline">{profile.headline}</p>}
           {profile.location && <p className="profile-detail">{profile.location}</p>}
@@ -398,7 +397,6 @@ export default function ProfilePage({ session, onSaved, onSessionExpired, onFoll
         <progress value={completion} max={100} aria-label="Profile completion" />
         <ul className="profile-checklist">{checklist.filter(([, done]) => !done).map(([label]) => <li key={label}>{label}</li>)}</ul>
       </section>
-      <AccountVerification profile={profile} token={token} onVerified={() => setRevision((value) => value + 1)} />
       <section aria-label="Profile activity">
         <div className="feed-tabs profile-tabs" role="group" aria-label="Profile post filters">
           {tabs.map(([id, label]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>)}

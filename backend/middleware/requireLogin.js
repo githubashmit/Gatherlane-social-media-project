@@ -21,7 +21,7 @@ async function verifyAccessToken(token) {
   }).select('expiresAt')
 
   if (!session || !(await User.exists({ _id: auth.sub, deactivatedAt: null, $or: [
-    { emailVerifiedAt: { $type: 'date' } }, { email: null, mobileVerifiedAt: { $type: 'date' } },
+    { email: { $type: 'string', $ne: '' } }, { mobileVerifiedAt: { $type: 'date' } },
   ] }))) throw new Error('Session expired.')
   return { ...auth, expiresAt: Math.min(auth.exp * 1000, session.expiresAt.getTime()) }
 }

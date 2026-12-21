@@ -11,7 +11,7 @@ export default function PostCard({ post, focusComment, token, viewerId, disabled
   const [commentsOpen, setCommentsOpen] = useState(Boolean(focusComment))
   const [commentsLoaded, setCommentsLoaded] = useState(Boolean(focusComment))
   const {
-    id, author, authorId, verified, caption, category, createdAt, visibility, expiresAt,
+    id, author, authorId, caption, category, createdAt, visibility, expiresAt,
     hasPhoto, hasVideo, feeling, liked, likeCount, commentCount, saved,
   } = post
 
@@ -33,7 +33,7 @@ export default function PostCard({ post, focusComment, token, viewerId, disabled
       <header className="post-header">
         <AccountAvatar id={authorId} name={author} token={token} />
         <div className="post-author">
-          <h3>{author} {verified && <span className="verified-check" title="Email verified" aria-label="Email verified">✓</span>}</h3>
+          <h3>{author}</h3>
           <div className="post-meta">
             {createdAt && <time dateTime={createdAt}>{new Date(createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>}
             <span>{visibility === 'private' ? 'Only me' : 'Gatherlane members'}</span>

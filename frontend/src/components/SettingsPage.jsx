@@ -4,7 +4,7 @@ import { PeoplePicker } from './GroupPanel.jsx'
 
 const sections = ['Account', 'Privacy', 'Security', 'Messages', 'Notifications', 'Appearance', 'Accessibility', 'AI Assistant', 'Data & activity']
 const searchTerms = {
-  Account: 'profile email phone verification deactivate delete',
+  Account: 'profile email deactivate delete',
   Privacy: 'block mute audience private online search follow requests mentions',
   Security: 'password authenticator two factor recovery devices sessions login',
   Messages: 'chat group read receipts message requests',
@@ -18,7 +18,7 @@ const policies = [['everyone', 'Gatherlane members'], ['following', 'People you 
 const sensitiveLabels = {
   password: 'Change password', sessions: 'Sign out other sessions', start: 'Set up authenticator',
   confirm: 'Verify authenticator', disable: 'Turn off two-factor authentication',
-  email: 'Send code to new email', emailConfirm: 'Verify new email',
+  email: 'Change email address',
   export: 'Download my data', deactivate: 'Deactivate account', delete: 'Delete account permanently',
 }
 const help = {
@@ -55,7 +55,6 @@ export default function SettingsPage({ session, theme, onPreferences, onEmailCha
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
-  const [pendingEmail, setPendingEmail] = useState('')
   const [key, setKey] = useState('')
   const [codes, setCodes] = useState([])
 
@@ -101,22 +100,14 @@ export default function SettingsPage({ session, theme, onPreferences, onEmailCha
     const endpoints = {
       password: ['/password', 'PATCH'], sessions: ['/sessions/others', 'DELETE'],
       start: ['/two-factor/start', 'POST'], confirm: ['/two-factor/confirm', 'POST'], disable: ['/two-factor', 'DELETE'],
-      email: ['/email/send', 'POST'], emailConfirm: ['/email/confirm', 'POST'],
+      email: ['/email', 'PATCH'],
       export: ['/export', 'POST'], deactivate: ['/deactivate', 'POST'], delete: ['/delete-account', 'POST'],
     }
     const [path, method] = endpoints[action]
     setBusy(true); setError(''); setNotice('')
     try {
       const result = await settingsRequest(token, path, { method, body: input })
-      if (action === 'email') {
-        setPendingEmail(result.email)
-        setAction('emailConfirm')
-        return
-      }
-      if (action === 'emailConfirm') {
-        onEmailChanged(result.email)
-        setPendingEmail('')
-      }
+      if (action === 'email') onEmailChanged(result.email)
       if (action === 'start') {
         setKey(result.key)
         setAction('confirm')
@@ -171,9 +162,9 @@ export default function SettingsPage({ session, theme, onPreferences, onEmailCha
       {!data && !error && <div className="feed-skeleton" role="status" aria-label="Loading settings"><span /><span /><span /></div>}
       {data && <>
         {section === 'Account' && <>
-          <Setting title="Profile and verified contacts" description="Manage your name, username, profile images, and contact verification."><a href="#profile" className="subtle-button">Edit profile</a></Setting>
-          <Setting title="Email address" description={data.emailDeliveryConfigured ? (session.user.email || 'No email added yet.') : 'Email delivery must be configured before you can change your email.'}>
-            <button type="button" className="subtle-button" disabled={!data.emailDeliveryConfigured} onClick={() => setAction('email')}>Change email</button>
+          <Setting title="Profile" description="Manage your name, username, and profile images."><a href="#profile" className="subtle-button">Edit profile</a></Setting>
+          <Setting title="Email address" description={session.user.email || 'No email added yet.'}>
+            <button type="button" className="subtle-button" onClick={() => setAction('email')}>Change email</button>
           </Setting>
           <Setting title="Log out"><button type="button" className="subtle-button" disabled={loggingOut} onClick={onLogout}>Log out</button></Setting>
           <Setting title="Deactivate your account"><button type="button" className="subtle-button" onClick={() => setAction('deactivate')}>Deactivate</button></Setting>
@@ -260,8 +251,6 @@ export default function SettingsPage({ session, theme, onPreferences, onEmailCha
           {help[action] && <p>{help[action]}</p>}
           <label>Current password<input name="password" type="password" autoComplete="current-password" required /></label>
           {action === 'email' && <label>New email address<input name="email" type="email" autoComplete="email" required /></label>}
-          {action === 'emailConfirm' && <label>Code sent to {pendingEmail}<input name="code" inputMode="numeric"
-            autoComplete="one-time-code" pattern="[0-9]{6}" required /></label>}
           {action === 'password' && <label>New password<input name="newPassword" type="password" autoComplete="new-password" minLength={8} required /></label>}
           {['confirm', 'disable'].includes(action) && <label>Authenticator{action === 'disable' ? ' or recovery' : ''} code
             <input name="code" autoComplete="one-time-code" maxLength={16} required /></label>}

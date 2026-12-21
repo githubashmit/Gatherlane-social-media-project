@@ -1,8 +1,7 @@
 const express = require('express')
 const mongoose = require('mongoose')
 const bcrypt = require('bcryptjs')
-const { randomBytes, randomInt, createHmac } = require('node:crypto')
-const { emailEnabled, sendEmail } = require('../services/email')
+const { randomBytes } = require('node:crypto')
 const User = require('../models/User')
 const Session = require('../models/Session')
 const PendingSignup = require('../models/PendingSignup')
@@ -48,7 +47,6 @@ router.get('/', async (req, res) => {
   ])
   const people = (list) => list.map(({ id, name, username }) => ({ id, name, username }))
   res.json({ preferences: { ...settingsDefaults, ...user.preferences }, blocked: people(blocked),
-    emailDeliveryConfigured: emailEnabled(),
     requests: people(requests), messageRequests: people(messageRequests), mutedAccounts: people(mutedAccounts), twoFactor: Boolean(user.twoFactor?.encrypted) })
 })
 
@@ -155,64 +153,24 @@ router.delete('/sessions/:id', async (req, res) => {
   res.status(204).end()
 })
 
-function emailDigest(id, email, code) {
-  return createHmac('sha256', process.env.JWT_SECRET).update('email-change:' + id + ':' + email + ':' + code).digest('hex')
-}
-
-router.post('/email/send', async (req, res) => {
-  if (!emailEnabled()) return res.status(503).json({ message: 'Email delivery is not configured.' })
+router.patch('/email', async (req, res) => {
   const user = await verifyPassword(req, res, 'email')
   if (!user) return
-  const email = normalizeEmail(req.body.email)
+  const email = normalizeEmail(req.body?.email)
   if (!email || email === user.email) return res.status(400).json({ message: 'Enter a different valid email address.' })
-  if (await User.exists({ email })) return res.status(409).json({ message: 'That email is already in use.' })
-  const code = String(randomInt(0, 1000000)).padStart(6, '0')
-  const codeHash = emailDigest(user.id, email, code)
-  const now = new Date()
-  const result = await User.updateOne({ _id: user.id, passwordHash: user.passwordHash,
-    $or: [{ 'pendingEmailChange.sentAt': null }, { 'pendingEmailChange.sentAt': { $lte: new Date(Date.now() - 60000) } }],
-  }, { $set: { pendingEmailChange: { email, codeHash, attempts: 0, sentAt: now, expiresAt: new Date(Date.now() + 600000) } } })
-  if (!result.modifiedCount) return res.status(429).json({ message: 'Wait a minute before requesting another code.' })
   try {
-    await sendEmail({ to: email, subject: 'Gatherlane email change',
-      text: 'Your Gatherlane email change code is ' + code + '. It expires in 10 minutes.',
-    })
-  } catch {
-    await User.updateOne({ _id: user.id, 'pendingEmailChange.codeHash': codeHash }, { $unset: { pendingEmailChange: 1 } })
-    return res.status(502).json({ message: 'Could not deliver the verification code.' })
-  }
-  res.json({ email })
-})
-
-router.post('/email/confirm', async (req, res) => {
-  const user = await verifyPassword(req, res, '+pendingEmailChange')
-  if (!user) return
-  const { code } = req.body ?? {}
-  const pending = user.pendingEmailChange
-  if (!pending || typeof code !== 'string' || !/^\d{6}$/.test(code)) return res.status(400).json({ message: 'Request a code and enter all six digits.' })
-  const filter = { _id: user.id, passwordHash: user.passwordHash, 'pendingEmailChange.email': pending.email,
-    'pendingEmailChange.expiresAt': { $gt: new Date() }, 'pendingEmailChange.attempts': { $lt: 5 } }
-  try {
-    const updated = await User.db.transaction(async (session) => {
-      const result = await User.updateOne({ ...filter, 'pendingEmailChange.codeHash': emailDigest(user.id, pending.email, code) },
-        { $set: { email: pending.email, emailVerifiedAt: new Date() },
-          $unset: { pendingEmailChange: 1, passwordResetHash: 1, passwordResetExpiresAt: 1, passwordResetRequestedAt: 1 } }, { session })
-      if (!result.modifiedCount) return false
-      await recordNotification({ type: 'system', recipientId: user.id, actorId: user.id,
-        eventKey: 'email-change:' + new mongoose.Types.ObjectId(), detail: 'Your account email address was changed and verified.' }, session)
-      return true
-    })
-    if (!updated) {
-      await User.updateOne(filter, { $inc: { 'pendingEmailChange.attempts': 1 } })
-      return res.status(400).json({ message: 'The code is incorrect, expired, or has reached its attempt limit.' })
-    }
-    notifyInboxChanged(user.id, true)
-    res.json({ email: pending.email })
+    const result = await User.updateOne({ _id: user.id, passwordHash: user.passwordHash, email: user.email ?? null },
+      { $set: { email }, $unset: { emailVerifiedAt: 1, pendingEmailChange: 1, emailCodeHash: 1,
+        emailCodeExpiresAt: 1, emailCodeAttempts: 1, emailCodeSentAt: 1,
+        passwordResetHash: 1, passwordResetExpiresAt: 1, passwordResetRequestedAt: 1 } })
+    if (!result.modifiedCount) return res.status(409).json({ message: 'Your account changed. Try again.' })
+    res.json({ email })
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ message: 'That email is already in use.' })
     throw error
   }
 })
+
 
 router.patch('/password', async (req, res) => {
   const { newPassword } = req.body ?? {}

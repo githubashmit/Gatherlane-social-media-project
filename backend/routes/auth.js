@@ -3,9 +3,7 @@ const bcrypt = require('bcryptjs')
 const jwt = require('jsonwebtoken')
 const { createHash, randomBytes } = require('node:crypto')
 const { verifySecondFactor } = require('../services/twoFactor')
-const PendingSignup = require('../models/PendingSignup')
-const { normalizeEmail, normalizeUsername } = require('../utils/accountIdentity')
-const { newRegistration, setRegistration, registrationFilter, registrationStatus } = require('../services/registration')
+const { normalizeUsername } = require('../utils/accountIdentity')
 const Session = require('../models/Session')
 const User = require('../models/User')
 const { getLoginLookup, suggestUsernames } = require('../utils/accountIdentity')
@@ -65,41 +63,6 @@ router.get('/username-suggestions', async (req, res) => {
   }
 })
 
-async function resumeRegistration(req, res, lookup, password, user) {
-  const now = new Date()
-  const credentials = lookup.email ? { email: lookup.email } : lookup.username ? { username: lookup.username } : null
-  if (!credentials) return false
-  let item = user
-    ? await PendingSignup.findOne({ email: user.email, existingUserId: user.id, expiresAt: { $gt: now } })
-    : await PendingSignup.findOne({ ...credentials, expiresAt: { $gt: now } })
-  if (!user && (!item || !(await bcrypt.compare(password, item.passwordHash)))) return false
-
-  const currentCookie = registrationFilter(req)
-  if (!item || currentCookie?.challengeHash !== item.challengeHash) {
-    const registration = newRegistration()
-    if (item) {
-      item = await PendingSignup.findOneAndUpdate(
-        { _id: item.id, challengeHash: item.challengeHash, expiresAt: { $gt: now } },
-        { $set: { challengeHash: registration.challengeHash }, $unset: { codeHash: 1, otpExpiresAt: 1 } },
-        { returnDocument: 'after' },
-      )
-    } else if (user) {
-      const email = normalizeEmail(user.email)
-      if (!email) return false
-      item = await PendingSignup.findOneAndUpdate({ email }, {
-        $set: { email, name: user.name, username: normalizeUsername(user.username) || 'member_' + user.id.slice(-10),
-          existingUserId: user.id, passwordHash: user.passwordHash, challengeHash: registration.challengeHash,
-          expiresAt: registration.expiresAt, attempts: 0 },
-        $unset: { codeHash: 1, otpExpiresAt: 1 },
-      }, { upsert: true, returnDocument: 'after' })
-    }
-    if (!item) return false
-    setRegistration(req, res, registration.token, item.expiresAt)
-  }
-  res.status(403).json({ ...registrationStatus(item, 'Verify your email to finish signing up.'), code: 'EMAIL_VERIFICATION_REQUIRED' })
-  return true
-}
-
 router.post('/login', async (req, res) => {
   const { identifier, email, password, code } = req.body ?? {}
   const lookup = getLoginLookup(identifier ?? email)
@@ -117,13 +80,11 @@ router.post('/login', async (req, res) => {
     const user = await User.findOne(lookup).select('+twoFactor')
 
     if (!user) {
-      if (await resumeRegistration(req, res, lookup, password)) return
       return res.status(401).json({ message: 'Login details are incorrect.' })
     }
     if (!(await bcrypt.compare(password, user.passwordHash))) return res.status(401).json({ message: 'Login details are incorrect.' })
-    if (user.email ? !user.emailVerifiedAt : !user.mobileVerifiedAt) {
-      if (await resumeRegistration(req, res, lookup, password, user)) return
-      return res.status(403).json({ message: 'You need a verified email address to log in.' })
+    if (!user.email && !user.mobileVerifiedAt) {
+      return res.status(403).json({ message: 'You need an email address or verified mobile number to log in.' })
     }
 
     if (!(await verifySecondFactor(User, user, typeof code === 'string' ? code.trim() : code))) {
@@ -165,9 +126,9 @@ router.get('/session', async (req, res) => {
 
   try {
     const session = await Session.findOne({ tokenHash, expiresAt: { $gt: new Date() } })
-    const user = session && await User.findOne({ _id: session.userId, deactivatedAt: null }).select('name email emailVerifiedAt mobileVerifiedAt preferences')
+    const user = session && await User.findOne({ _id: session.userId, deactivatedAt: null }).select('name email mobileVerifiedAt preferences')
 
-    if (!user || (user.email ? !user.emailVerifiedAt : !user.mobileVerifiedAt)) {
+    if (!user || (!user.email && !user.mobileVerifiedAt)) {
       res.clearCookie(cookieName, sessionCookie(req))
       return res.status(401).json({ message: 'Your session expired. Please log in.' })
     }
