@@ -2,8 +2,8 @@
 
 Gatherlane is a full-stack MERN social media platform for sharing updates, finding people, and chatting in real time. I built it as a portfolio project after completing a MERN course.
 
-https://gatherlane-social-media-project.onrender.com 
-· [LinkedIn launch post](https://lnkd.in/p/dYg5FwWC)
+Live link https://gatherlane-social-media-project.onrender.com 
+- [LinkedIn launch post](https://lnkd.in/p/dYg5FwWC)
 
 ![Gatherlane feed showing the post composer, a sample post, and the Ask AI launcher](docs/gatherlane-feed.png)
 
